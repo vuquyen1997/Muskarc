@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Muskarc Deployer</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tsparticles/2.12.0/tsparticles.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body { background: #020617; color: #fff; font-family: 'Space Grotesk', sans-serif; overflow-x: hidden; }
+        #tsparticles { position: fixed; width: 100%; height: 100%; z-index: -1; }
+        .neon-border { border: 1px solid rgba(34, 211, 238, 0.2); }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(16px); }
+        .gradient-text { background: linear-gradient(90deg, #22d3ee, #0ea5e9); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-6">
+    <div id="tsparticles"></div>
+
+    <div class="max-w-5xl w-full flex justify-between items-center mt-8 mb-16 z-10">
+        <h1 class="text-4xl font-bold tracking-tighter gradient-text">Muskarc</h1>
+        <div class="flex gap-4 items-center">
+            <a href="https://faucet.circle.com/" target="_blank" class="text-[10px] px-3 py-1.5 rounded-lg border border-yellow-500/30 text-yellow-500 hover:bg-yellow-500/10 transition uppercase tracking-widest font-bold">
+                Get Gas (Faucet) ⚡
+            </a>
+            <div class="px-3 py-1.5 rounded-lg border border-cyan-500/20 text-cyan-400 text-[10px] uppercase tracking-widest">Arc Testnet Live</div>
+        </div>
+    </div>
+
+    <div class="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-3 gap-8 z-10">
+        
+        <div class="lg:col-span-1 glass neon-border rounded-3xl p-8 flex flex-col justify-center min-h-[300px]">
+            <h2 class="text-xs font-bold mb-10 text-slate-500 uppercase tracking-[0.4em] text-center">One-Click Deploy</h2>
+            
+            <button id="connectBtn" class="w-full bg-cyan-500 text-slate-950 py-5 rounded-2xl font-bold hover:scale-[1.02] transition-all shadow-[0_0_30px_rgba(34,211,238,0.2)]">
+                KẾT NỐI VÍ METAMASK
+            </button>
+
+            <div id="deploySection" class="hidden animate-pulse">
+                <button id="deployBtn" class="w-full bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 py-6 rounded-2xl font-black text-lg hover:shadow-[0_0_40px_rgba(34,211,238,0.4)] transition-all uppercase italic">
+                    DEPLOY NOW
+                </button>
+                <p class="text-[10px] text-center mt-4 text-slate-500 italic">Nhấn để tự động tạo Smart Contract</p>
+            </div>
+        devvn
+        <div class="lg:col-span-2 glass neon-border rounded-3xl p-8 min-h-[400px]">
+            <div class="flex justify-between items-center mb-8 px-2">
+                <h2 class="text-xl font-bold uppercase tracking-tight">Activity Stream</h2>
+                <div id="totalCount" class="text-5xl font-black text-cyan-400 opacity-20">0</div>
+            </div>
+            <div id="historyList" class="space-y-3">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // THAY ĐỊA CHỈ CONTRACT CỦA BẠN VÀO ĐÂY
+        const FACTORY_ADDRESS = "0xdC89A72Fd0Bed5F94D4cdF8313fD356c7244ba8a"; 
+        
+        const ABI = [
+            "function createContract(string memory _greeting) public",
+            "function getCount() public view returns (uint256)",
+            "function allDeployedContracts(uint256) public view returns (address)"
+        ];
+
+        let provider, signer, factoryContract;
+
+        // Background effect
+        tsParticles.load("tsparticles", { particles: { number: { value: 40 }, color: { value: "#22d3ee" }, move: { enable: true, speed: 0.2 }, opacity: { value: 0.15 }, links: { enable: true, opacity: 0.05, distance: 150 } } });
+
+        async function updateHistory() {
+            try {
+                const rpcProvider = new ethers.JsonRpcProvider("https://rpc.testnet.arc.network");
+                const factory = new ethers.Contract(FACTORY_ADDRESS, ABI, rpcProvider);
+                const count = await factory.getCount();
+                document.getElementById('totalCount').innerText = count.toString();
+                
+                const list = document.getElementById('historyList');
+                list.innerHTML = "";
+                const start = count > 5n ? count - 5n : 0n;
+                
+                for (let i = count - 1n; i >= start; i--) {
+                    const addr = await factory.allDeployedContracts(i);
+                    list.innerHTML += `
+                        <div onclick="window.open('https://testnet.arcscan.app/address/${addr}', '_blank')" class="group p-4 rounded-xl bg-white/[0.02] border border-white/5 flex justify-between items-center cursor-pointer hover:bg-cyan-500/10 transition duration-300">
+                            <div class="flex items-center gap-3">
+                                <span class="text-[9px] font-mono text-slate-600">#0${i+1n}</span>
+                                <span class="text-xs font-mono text-slate-400 group-hover:text-cyan-400 transition">${addr}</span>
+                            </div>
+                            <div class="text-[9px] text-cyan-500 font-bold opacity-0 group-hover:opacity-100 transition">VIEW SCAN →</div>
+                        </div>`;
+                }
+            } catch (e) { console.error("Update error:", e); }
+        }
+
+        document.getElementById('connectBtn').onclick = async () => {
+            if (window.ethereum) {
+                try {
+                    provider = new ethers.BrowserProvider(window.ethereum);
+                    await provider.send("eth_requestAccounts", []);
+                    signer = await provider.getSigner();
+                    factoryContract = new ethers.Contract(FACTORY_ADDRESS, ABI, signer);
+                    document.getElementById('connectBtn').classList.add('hidden');
+                    document.getElementById('deploySection').classList.remove('hidden');
+                } catch (e) { alert("Kết nối ví thất bại!"); }
+            } else {
+                alert("Vui lòng cài đặt Metamask!");
+            }
+        };
+
+        document.getElementById('deployBtn').onclick = async () => {
+            try {
+                const btn = document.getElementById('deployBtn');
+                btn.innerText = "SENDING...";
+                btn.disabled = true;
+
+                const tx = await factoryContract.createContract("Usdctest Auto Deploy");
+                await tx.wait();
+                
+                btn.innerText = "DEPLOY NOW";
+                btn.disabled = false;
+                updateHistory();
+            } catch (err) {
+                alert("Giao dịch bị từ chối hoặc hết Gas!");
+                document.getElementById('deployBtn').innerText = "DEPLOY NOW";
+                document.getElementById('deployBtn').disabled = false;
+            }
+        };
+
+        updateHistory();
+        setInterval(updateHistory, 20000);
+    </script>
+</body>
+</html>
